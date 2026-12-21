@@ -20,3 +20,9 @@ dist/
 Thumbs.db
 
 *.log
+
+# TypeScript build artifacts
+*.tsbuildinfo
+
+# Frontend build output
+frontend/dist/

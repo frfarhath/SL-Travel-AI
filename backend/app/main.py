@@ -1,24 +1,25 @@
-﻿# backend/app/main.py
+# backend/app/main.py
 from fastapi import FastAPI
 
-from app.api.health import router as health_router
-from app.core.config import get_settings
-
-settings = get_settings()
+from app.api import auth, health, trips, users
+from app.core.config import settings
 
 app = FastAPI(
     title=settings.app_name,
-    version=settings.app_version,
-    description="Multi-Agent Travel Planning System for Sri Lanka",
+    description="AI-powered travel planning platform for Sri Lanka.",
+    version="0.2.0",
 )
 
-app.include_router(health_router, prefix=settings.api_prefix)
+app.include_router(health.router, prefix=settings.api_v1_prefix)
+app.include_router(auth.router, prefix=settings.api_v1_prefix)
+app.include_router(users.router, prefix=settings.api_v1_prefix)
+app.include_router(trips.router, prefix=settings.api_v1_prefix)
 
 
 @app.get("/", tags=["Root"])
-async def root() -> dict[str, str]:
+def root() -> dict[str, str]:
     return {
         "message": "Welcome to Sri Lanka Travel AI",
-        "docs": "/docs",
-        "health": f"{settings.api_prefix}/health",
+        "status": "running",
+        "version": "0.2.0",
     }

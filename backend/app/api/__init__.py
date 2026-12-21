@@ -1,1 +1,2 @@
-﻿# backend/app/api/__init__.py
+# backend/app/api/__init__.py
+"""API route modules."""
