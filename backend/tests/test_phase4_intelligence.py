@@ -223,10 +223,92 @@ def test_http_failure_returns_none(monkeypatch):
         raise httpx.ConnectError("Connection unavailable")
 
     monkeypatch.setattr("app.services.intelligence.httpx.get", raise_http_error)
+    monkeypatch.setattr("app.services.intelligence.time.sleep", lambda delay: None)
 
     result = service._get("https://example.com", {})
 
     assert result is None
+
+
+def test_get_retries_temporary_http_failure_then_succeeds(monkeypatch):
+    service = TravelIntelligenceService()
+    responses = [
+        httpx.Response(
+            503,
+            request=httpx.Request("GET", "https://example.com"),
+        ),
+        httpx.Response(
+            200,
+            json={"status": "available"},
+            request=httpx.Request("GET", "https://example.com"),
+        ),
+    ]
+    delays = []
+    calls = []
+
+    def mock_get(*args, **kwargs):
+        calls.append(1)
+        return responses.pop(0)
+
+    monkeypatch.setattr("app.services.intelligence.httpx.get", mock_get)
+    monkeypatch.setattr(
+        "app.services.intelligence.time.sleep",
+        lambda delay: delays.append(delay),
+    )
+
+    result = service._get("https://example.com", {})
+
+    assert result == {"status": "available"}
+    assert len(calls) == 2
+    assert delays == [1]
+
+
+def test_get_stops_after_three_transient_failures(monkeypatch):
+    service = TravelIntelligenceService()
+    calls = []
+    delays = []
+
+    def mock_get(*args, **kwargs):
+        calls.append(1)
+        return httpx.Response(
+            503,
+            request=httpx.Request("GET", "https://example.com"),
+        )
+
+    monkeypatch.setattr("app.services.intelligence.httpx.get", mock_get)
+    monkeypatch.setattr(
+        "app.services.intelligence.time.sleep",
+        lambda delay: delays.append(delay),
+    )
+
+    result = service._get("https://example.com", {})
+
+    assert result is None
+    assert len(calls) == 3
+    assert delays == [1, 2]
+
+
+def test_get_does_not_retry_non_transient_http_failure(monkeypatch):
+    service = TravelIntelligenceService()
+    calls = []
+
+    def mock_get(*args, **kwargs):
+        calls.append(1)
+        return httpx.Response(
+            404,
+            request=httpx.Request("GET", "https://example.com"),
+        )
+
+    monkeypatch.setattr("app.services.intelligence.httpx.get", mock_get)
+    monkeypatch.setattr(
+        "app.services.intelligence.time.sleep",
+        lambda delay: None,
+    )
+
+    result = service._get("https://example.com", {})
+
+    assert result is None
+    assert len(calls) == 1
 
 
 def test_geocode_rejects_out_of_range_coordinates(monkeypatch):

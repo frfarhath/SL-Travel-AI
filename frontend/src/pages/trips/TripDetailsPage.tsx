@@ -113,7 +113,25 @@ export default function TripDetailsPage() {
       setSelectedPlan(result);
       setShowPlanner(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to generate the itinerary.");
+      const errorMessage = err instanceof Error
+        ? err.message
+        : "Unable to generate the itinerary.";
+
+      setError(errorMessage);
+
+      // The backend persists failed plans even when generation returns an error.
+      // Refresh history so the user can see the failed attempt immediately.
+      try {
+        const refreshedPlans = await getTravelPlans(tripId);
+        setPlans(refreshedPlans);
+
+        const latestPlan = refreshedPlans[0] ?? null;
+        if (latestPlan) {
+          setSelectedPlan(latestPlan);
+        }
+      } catch {
+        // Preserve the original generation error if refreshing history fails.
+      }
     } finally {
       setGenerating(false);
     }
@@ -343,7 +361,10 @@ export default function TripDetailsPage() {
                         </div>
                       ))}
                       {day.daily_estimated_cost_usd != null && (
-                        <div className="daily-total">Estimated daily cost: ${Number(day.daily_estimated_cost_usd).toLocaleString()}</div>
+                        <div className="daily-total">
+                          <strong>Daily activity estimate: ${Number(day.daily_estimated_cost_usd).toLocaleString()}</strong>
+                          <small>For the whole travelling group. Activity costs are included in this daily total. Accommodation, meals and other trip-wide costs are shown separately in the budget overview.</small>
+                        </div>
                       )}
                       {Array.isArray(day.notes) && day.notes.map((note: string, i: number) => <p className="day-note" key={i}>{note}</p>)}
                     </div>

@@ -1,4 +1,4 @@
-﻿.env
+.env
 .env.*
 !.env.example
 
@@ -26,3 +26,7 @@ Thumbs.db
 
 # Frontend build output
 frontend/dist/
+
+# Generated evaluation reports
+backend/evals/reports/*.json
+backend/phase7_backup/

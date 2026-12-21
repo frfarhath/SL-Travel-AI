@@ -1,5 +1,5 @@
 # backend/tests/test_phase3_agents.py
-from app.agents.graph import build_travel_graph
+from app.agents.graph import _attach_place_coordinates, build_travel_graph
 from app.agents.schemas import (
     BudgetEstimateDraft,
     BudgetLineItem,
@@ -139,3 +139,74 @@ def test_budget_overrun_is_flagged_for_validation():
     assert result["budget_analysis"].within_budget is False
     assert result["validation"].needs_refinement is True
     assert any("exceeds" in issue for issue in result["validation"].issues)
+
+
+def test_itinerary_activities_receive_coordinates_for_exact_osm_matches():
+    agents = FakeAgents()
+    itinerary = agents.create_itinerary(make_context())
+
+    enriched = _attach_place_coordinates(
+        itinerary,
+        {
+            "places": [
+                {
+                    "name": "Town centre",
+                    "latitude": 7.2906,
+                    "longitude": 80.6337,
+                }
+            ]
+        },
+    )
+
+    activity = enriched.days[0].activities[0]
+    assert activity.latitude == 7.2906
+    assert activity.longitude == 80.6337
+
+
+def test_itinerary_activities_skip_ambiguous_and_missing_osm_matches():
+    agents = FakeAgents()
+    itinerary = agents.create_itinerary(make_context())
+
+    enriched = _attach_place_coordinates(
+        itinerary,
+        {
+            "places": [
+                {
+                    "name": "Town centre",
+                    "latitude": 7.2906,
+                    "longitude": 80.6337,
+                },
+                {
+                    "name": "Town centre",
+                    "latitude": 7.3000,
+                    "longitude": 80.6400,
+                },
+            ]
+        },
+    )
+
+    activity = enriched.days[0].activities[0]
+    assert activity.latitude is None
+    assert activity.longitude is None
+
+
+def test_itinerary_activities_skip_invalid_osm_coordinates():
+    agents = FakeAgents()
+    itinerary = agents.create_itinerary(make_context())
+
+    enriched = _attach_place_coordinates(
+        itinerary,
+        {
+            "places": [
+                {
+                    "name": "Town centre",
+                    "latitude": 200,
+                    "longitude": 80.6337,
+                }
+            ]
+        },
+    )
+
+    activity = enriched.days[0].activities[0]
+    assert activity.latitude is None
+    assert activity.longitude is None

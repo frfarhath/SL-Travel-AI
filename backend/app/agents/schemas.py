@@ -59,6 +59,8 @@ class ItineraryActivity(BaseModel):
     estimated_cost_usd: float = Field(default=0, ge=0, le=100000)
     duration_hours: float = Field(default=1, ge=0.25, le=24)
     travel_note: str | None = Field(default=None, max_length=300)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
 class ItineraryDay(BaseModel):

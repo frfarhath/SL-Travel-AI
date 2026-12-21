@@ -3,7 +3,7 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
-from langchain_google_genai.chat_models import GooglePermissionDeniedError
+from langchain_google_genai.chat_models import GoogleAPIError, GooglePermissionDeniedError
 from sqlalchemy import select
 
 from app.agents.graph import build_travel_graph
@@ -199,6 +199,48 @@ def generate_travel_plan(
                 "Gemini API access is unavailable for the configured Google project. "
                 "Check Google AI Studio billing and API permissions."
             ),
+        ) from None
+
+    except GoogleAPIError as exc:
+        error_code = getattr(exc, "code", None)
+        temporary_codes = {429, 500, 502, 503, 504}
+        is_temporary = error_code in temporary_codes
+
+        if is_temporary:
+            logger.warning(
+                "Gemini temporarily unavailable (HTTP %s) for plan_id=%s",
+                error_code,
+                plan.id,
+            )
+            user_message = (
+                "Gemini is temporarily unavailable or experiencing high demand. "
+                "Please wait a moment and try generating your itinerary again."
+            )
+            stored_message = "Gemini is temporarily unavailable. Please try again shortly."
+            response_status = status.HTTP_503_SERVICE_UNAVAILABLE
+        else:
+            logger.warning(
+                "Gemini API request failed (HTTP %s) for plan_id=%s",
+                error_code,
+                plan.id,
+            )
+            user_message = (
+                "The Gemini AI service could not process the planning request. "
+                "Please try again later."
+            )
+            stored_message = "The Gemini API request failed."
+            response_status = status.HTTP_502_BAD_GATEWAY
+
+        db.rollback()
+        failed_plan = db.get(TravelPlan, plan.id)
+        if failed_plan is not None:
+            failed_plan.status = "failed"
+            failed_plan.error_message = stored_message
+            db.commit()
+
+        raise HTTPException(
+            status_code=response_status,
+            detail=user_message,
         ) from None
 
     except Exception:

@@ -33,6 +33,12 @@ claim that travel times, opening hours, transport services, or availability
 have been checked live. If validation feedback is supplied, revise the plan
 directly and address each issue. Give estimated costs in USD for the whole
 travelling group and avoid double-counting costs already represented elsewhere.
+For each day, daily_estimated_cost_usd must equal the sum of that day's
+activity estimated_cost_usd values. These daily figures represent planned
+activity costs only, not the complete daily cost of accommodation, food,
+contingency, or other trip-wide budget categories unless explicitly included
+as activities. Activity costs are already included in the daily total and
+must not be counted twice. Keep the full-trip budget analysis separate.
 """
 
 PLAN_VALIDATION_PROMPT = """

@@ -3,6 +3,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_google_genai.chat_models import GoogleAPIError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -112,3 +113,74 @@ def test_gemini_permission_error_returns_503_and_persists_failure(
     assert len(history.json()) == 1
     assert history.json()[0]["status"] == "failed"
     assert "Gemini API access is unavailable" in (history.json()[0]["error_message"])
+
+
+@pytest.mark.parametrize("error_code", [429, 503])
+def test_gemini_temporary_errors_return_503_and_persist_failure(
+    client,
+    monkeypatch,
+    error_code,
+):
+    from app.api import planning
+
+    class FakeProvider:
+        model_name = "test-gemini-model"
+
+    class FailingGraph:
+        def invoke(self, state):
+            raise GoogleAPIError(
+                error_code,
+                {
+                    "error": {
+                        "code": error_code,
+                        "message": "Temporary Gemini service failure.",
+                    }
+                },
+            )
+
+    monkeypatch.setattr(
+        planning,
+        "get_travel_agent_provider",
+        lambda: FakeProvider(),
+    )
+    monkeypatch.setattr(
+        planning,
+        "build_travel_graph",
+        lambda provider: FailingGraph(),
+    )
+
+    headers = register_and_login(client)
+
+    trip_response = client.post(
+        "/api/v1/trips",
+        headers=headers,
+        json={
+            "title": "Gemini temporary failure test",
+            "destination": "Ella",
+            "start_date": "2027-01-15",
+            "end_date": "2027-01-16",
+            "budget_usd": 200,
+            "travelers": 2,
+        },
+    )
+    assert trip_response.status_code == 201
+    trip_id = trip_response.json()["id"]
+
+    response = client.post(
+        f"/api/v1/trips/{trip_id}/plans",
+        headers=headers,
+        json={},
+    )
+
+    assert response.status_code == 503
+    assert "temporarily unavailable" in response.json()["detail"]
+
+    history = client.get(
+        f"/api/v1/trips/{trip_id}/plans",
+        headers=headers,
+    )
+
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+    assert history.json()[0]["status"] == "failed"
+    assert "try again shortly" in history.json()[0]["error_message"]

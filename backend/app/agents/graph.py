@@ -1,4 +1,6 @@
 # backend/app/agents/graph.py
+import re
+import unicodedata
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
@@ -12,7 +14,8 @@ def _budget_analysis(context: dict[str, Any], draft: Any) -> BudgetAnalysis:
     total = round(sum(item.estimated_cost_usd for item in draft.items), 2)
     budget_value = context.get("budget_usd")
     budget = float(budget_value) if budget_value is not None else None
-    travellers = max(int(context.get("travellers", 1)), 1)
+    traveller_value = context.get("travelers", context.get("travellers", 1))
+    travellers = max(int(traveller_value), 1)
 
     return BudgetAnalysis(
         items=draft.items,
@@ -26,11 +29,94 @@ def _budget_analysis(context: dict[str, Any], draft: Any) -> BudgetAnalysis:
     )
 
 
+def _normalize_place_name(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    return re.sub(r"[^\\w]+", " ", normalized).strip()
+
+
+def _attach_place_coordinates(itinerary: Any, intelligence: dict[str, Any]):
+    places = intelligence.get("places")
+    if not isinstance(places, list):
+        return itinerary
+
+    indexed_places: dict[str, list[dict[str, Any]]] = {}
+
+    for place in places:
+        if not isinstance(place, dict):
+            continue
+
+        name = _normalize_place_name(place.get("name"))
+        if not name:
+            continue
+
+        indexed_places.setdefault(name, []).append(place)
+
+    updated_days = []
+
+    for day in itinerary.days:
+        updated_activities = []
+
+        for activity in day.activities:
+            matches = indexed_places.get(
+                _normalize_place_name(activity.location), []
+            )
+
+            if len(matches) != 1:
+                updated_activities.append(activity)
+                continue
+
+            place = matches[0]
+
+            try:
+                latitude = float(place["latitude"])
+                longitude = float(place["longitude"])
+            except (KeyError, TypeError, ValueError):
+                updated_activities.append(activity)
+                continue
+
+            if (
+                not (-90 <= latitude <= 90)
+                or not (-180 <= longitude <= 180)
+            ):
+                updated_activities.append(activity)
+                continue
+
+            updated_activities.append(
+                activity.model_copy(
+                    update={
+                        "latitude": latitude,
+                        "longitude": longitude,
+                    }
+                )
+            )
+
+        updated_days.append(
+            day.model_copy(update={"activities": updated_activities})
+        )
+
+    return itinerary.model_copy(update={"days": updated_days})
+
+
 def build_travel_graph(agents: TravelAgentProvider):
     """Build the multi-agent workflow; provider injection keeps it testable."""
 
     def destination_research_node(state: TravelPlanningState) -> dict[str, Any]:
-        return {"destination_research": agents.research_destination(state["context"])}
+        research_method = getattr(
+            agents, "research_destination_with_intelligence", None
+        )
+
+        if callable(research_method):
+            research, intelligence = research_method(state["context"])
+        else:
+            research = agents.research_destination(state["context"])
+            intelligence = {}
+
+        return {
+            "destination_research": research,
+            "live_destination_intelligence": intelligence,
+        }
 
     def budget_agent_node(state: TravelPlanningState) -> dict[str, Any]:
         draft = agents.estimate_budget(state["context"])
@@ -45,6 +131,9 @@ def build_travel_graph(agents: TravelAgentProvider):
             context["validation_feedback"] = state["validation"].model_dump(mode="json")
 
         itinerary = agents.create_itinerary(context)
+        intelligence = state.get("live_destination_intelligence") or {}
+        itinerary = _attach_place_coordinates(itinerary, intelligence)
+
         next_count = state.get("refinement_count", 0)
         if state.get("itinerary") is not None:
             next_count += 1

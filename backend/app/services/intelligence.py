@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 from typing import Any
 
 import httpx
@@ -22,18 +23,62 @@ class TravelIntelligenceService:
         self.user_agent = settings.intelligence_user_agent
 
     def _get(self, url: str, params: dict[str, Any]) -> Any | None:
-        try:
-            response = httpx.get(
+        """Request external data with bounded retries for transient failures."""
+        transient_statuses = {429, 500, 502, 503, 504}
+        max_attempts = 3
+
+        for attempt in range(max_attempts):
+            try:
+                response = httpx.get(
+                    url,
+                    params=params,
+                    timeout=self.timeout,
+                    headers={"User-Agent": self.user_agent},
+                )
+                response.raise_for_status()
+                return response.json()
+
+            except httpx.HTTPStatusError as exc:
+                status_code = exc.response.status_code
+
+                if status_code not in transient_statuses:
+                    logger.warning(
+                        "Travel intelligence request failed with HTTP %s: %s",
+                        status_code,
+                        url,
+                    )
+                    return None
+
+                if attempt == max_attempts - 1:
+                    logger.warning(
+                        "Travel intelligence request exhausted retries (HTTP %s): %s",
+                        status_code,
+                        url,
+                    )
+                    return None
+
+            except httpx.TransportError as exc:
+                if attempt == max_attempts - 1:
+                    logger.warning(
+                        "Travel intelligence request exhausted retries: %s (%s)",
+                        url,
+                        type(exc).__name__,
+                    )
+                    return None
+
+            except (ValueError, TypeError):
+                logger.warning("Travel intelligence returned invalid data: %s", url)
+                return None
+
+            delay = 2 ** attempt
+            logger.info(
+                "Retrying travel intelligence request in %s second(s): %s",
+                delay,
                 url,
-                params=params,
-                timeout=self.timeout,
-                headers={"User-Agent": self.user_agent},
             )
-            response.raise_for_status()
-            return response.json()
-        except (httpx.HTTPError, ValueError, TypeError):
-            logger.warning("Travel intelligence request failed: %s", url)
-            return None
+            time.sleep(delay)
+
+        return None
 
     @staticmethod
     def _to_float(value: Any) -> float | None:

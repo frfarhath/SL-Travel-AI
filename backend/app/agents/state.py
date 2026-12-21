@@ -12,6 +12,7 @@ from app.agents.schemas import (
 class TravelPlanningState(TypedDict, total=False):
     context: dict[str, Any]
     destination_research: DestinationResearch
+    live_destination_intelligence: dict[str, Any]
     budget_analysis: BudgetAnalysis
     itinerary: ItineraryDraft
     validation: PlanReview

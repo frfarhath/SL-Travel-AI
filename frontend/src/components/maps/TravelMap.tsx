@@ -1,6 +1,11 @@
-// frontend/src/components/maps/TravelMap.tsx
-
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import { useEffect } from "react";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  useMap,
+} from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -25,6 +30,61 @@ interface TravelMapProps {
   className?: string;
 }
 
+interface MapViewportProps {
+  places: MapPlace[];
+}
+
+function MapViewport({ places }: MapViewportProps) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (places.length === 0) {
+      map.setView([7.8731, 80.7718], 7);
+      return;
+    }
+
+    const validPlaces = places.filter(
+      (place) =>
+        Number.isFinite(place.latitude) &&
+        Number.isFinite(place.longitude) &&
+        Math.abs(place.latitude) <= 90 &&
+        Math.abs(place.longitude) <= 180,
+    );
+
+    if (validPlaces.length === 0) {
+      map.setView([7.8731, 80.7718], 7);
+      return;
+    }
+
+    if (validPlaces.length === 1) {
+      const place = validPlaces[0];
+
+      map.flyTo(
+        [place.latitude, place.longitude],
+        15,
+        { duration: 1 },
+      );
+
+      return;
+    }
+
+    const bounds = L.latLngBounds(
+      validPlaces.map((place) => [
+        place.latitude,
+        place.longitude,
+      ] as L.LatLngTuple),
+    );
+
+    map.flyToBounds(bounds, {
+      padding: [55, 55],
+      maxZoom: 15,
+      duration: 1,
+    });
+  }, [map, places]);
+
+  return null;
+}
+
 export default function TravelMap({
   places = [],
   className = "",
@@ -34,6 +94,9 @@ export default function TravelMap({
       <MapContainer
         center={[7.8731, 80.7718]}
         zoom={7}
+        minZoom={6}
+        maxZoom={18}
+        zoomSnap={0.5}
         scrollWheelZoom
         className="travel-map"
       >
@@ -41,6 +104,9 @@ export default function TravelMap({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+
+        <MapViewport places={places} />
+
         {places.map((place, index) => (
           <Marker
             key={`${place.name}-${index}`}
