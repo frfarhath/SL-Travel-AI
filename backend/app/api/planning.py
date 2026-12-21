@@ -3,6 +3,7 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
+from langchain_google_genai.chat_models import GooglePermissionDeniedError
 from sqlalchemy import select
 
 from app.agents.graph import build_travel_graph
@@ -79,8 +80,9 @@ def _build_context(
         "accessibility_requirements": payload.accessibility_requirements,
         "special_requests": payload.special_requests,
         "planning_scope": (
-            "Indicative planning using general knowledge. No live places, prices, weather, "
-            "opening hours, transport schedules, or booking availability have been checked."
+            "Indicative planning using traveller preferences and general knowledge, "
+            "supplemented by live destination intelligence when external sources respond. "
+            "Unavailable sources must be treated as unknown, never as verified facts."
         ),
     }
 
@@ -113,8 +115,9 @@ def _build_final_plan(state: dict[str, Any]) -> dict[str, Any]:
         "data_limitations": research.limitations
         + [
             "All prices are indicative estimates, not live supplier quotes.",
-            "Live weather, opening hours, transport schedules, route conditions, and availability "
-            "will be integrated in a later project phase.",
+            "Live destination places and forecast data are included only when their external "
+            "sources respond successfully. Live prices, opening hours, transport schedules, "
+            "booking availability, and road conditions are not verified.",
         ],
         "refinement_passes": state.get("refinement_count", 0),
     }
@@ -177,6 +180,25 @@ def generate_travel_plan(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI planning is not configured. Add GEMINI_API_KEY to backend/.env.",
+        ) from None
+
+    except GooglePermissionDeniedError:
+        logger.exception("Gemini API access denied for plan_id=%s", plan.id)
+        db.rollback()
+        failed_plan = db.get(TravelPlan, plan.id)
+        if failed_plan is not None:
+            failed_plan.status = "failed"
+            failed_plan.error_message = (
+                "Gemini API access is unavailable. Check the Google AI Studio "
+                "project billing and API permissions."
+            )
+            db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Gemini API access is unavailable for the configured Google project. "
+                "Check Google AI Studio billing and API permissions."
+            ),
         ) from None
 
     except Exception:

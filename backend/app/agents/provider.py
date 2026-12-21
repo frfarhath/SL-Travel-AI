@@ -13,6 +13,12 @@ from app.agents.schemas import (
     PlanReview,
 )
 from app.core.config import settings
+from app.prompts.travel_agents import (
+    BUDGET_ESTIMATE_PROMPT,
+    DESTINATION_RESEARCH_PROMPT,
+    ITINERARY_PLANNING_PROMPT,
+    PLAN_VALIDATION_PROMPT,
+)
 from app.services.intelligence import TravelIntelligenceService
 
 OutputModel = TypeVar("OutputModel", bound=BaseModel)
@@ -92,64 +98,28 @@ class GeminiTravelAgentProvider:
 
         return self._invoke(
             DestinationResearch,
-            """
-            You are the Destination Research Agent for a Sri Lanka travel-planning system.
-            Use live_destination_intelligence when available.
-            Clearly distinguish verified external data from general knowledge.
-            Never invent unavailable data.
-            The live context includes source availability, coordinates,
-            nearby places and forecast data.
-            Do not claim to have checked live opening hours, current prices, availability,
-            weather, road conditions, or real-time safety alerts. Do not invent citations,
-            URLs, coordinates, or source checks. Recommend plausible areas and attractions,
-            explain why they suit the traveller, and put uncertain or time-sensitive details
-            in limitations. Be practical, balanced, and specific to Sri Lanka.
-            """,
-            context,
+            DESTINATION_RESEARCH_PROMPT,
+            research_context,
         )
 
     def estimate_budget(self, context: dict[str, Any]) -> BudgetEstimateDraft:
         return self._invoke(
             BudgetEstimateDraft,
-            """
-            You are the Travel Budget Agent. Produce realistic indicative USD estimates for
-            the entire travelling group and the full trip, not per-person amounts unless
-            clearly stated in cost_basis. Consider accommodation, food, local transport,
-            activities, and a contingency where appropriate. Respect the supplied budget,
-            duration, destination, group size, and travel style. Do not imply live supplier
-            prices or booking quotes. Explain assumptions and cost basis for every item.
-            """,
+            BUDGET_ESTIMATE_PROMPT,
             context,
         )
 
     def create_itinerary(self, context: dict[str, Any]) -> ItineraryDraft:
         return self._invoke(
             ItineraryDraft,
-            """
-            You are the Itinerary Planning Agent. Create a coherent day-by-day Sri Lanka
-            itinerary using the supplied destination research and budget analysis. Respect
-            the number of days, traveller interests, pace, accessibility and other stated
-            preferences. Avoid impossible schedules and excessive backtracking. Do not
-            claim that travel times, opening hours, transport services, or availability
-            have been checked live. If validation feedback is supplied, revise the plan
-            directly and address each issue. Give estimated costs in USD for the whole
-            travelling group and avoid double-counting costs already represented elsewhere.
-            """,
+            ITINERARY_PLANNING_PROMPT,
             context,
         )
 
     def validate_plan(self, context: dict[str, Any]) -> PlanReview:
         return self._invoke(
             PlanReview,
-            """
-            You are the Travel Plan Validation Agent. Independently review the itinerary
-            against the traveller request, destination research, budget and trip duration.
-            Check feasibility, day coverage, preference alignment, budget consistency,
-            excessive travel, and unsupported claims. Flag material problems and give
-            actionable recommendations. Do not invent live facts. Set needs_refinement
-            true only when the itinerary has material issues that another itinerary pass
-            could improve.
-            """,
+            PLAN_VALIDATION_PROMPT,
             context,
         )
 
