@@ -1,0 +1,22 @@
+# docker-compose.yml
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sl-travel-ai-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: travel_ai
+      POSTGRES_USER: travel_ai
+      POSTGRES_PASSWORD: travel_ai_dev_password
+    ports:
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - travel_ai_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U travel_ai -d travel_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  travel_ai_postgres_data:
