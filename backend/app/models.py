@@ -1,7 +1,9 @@
 # backend/app/models.py
 from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     Date,
     DateTime,
@@ -40,7 +42,6 @@ class User(Base):
         cascade="all, delete-orphan",
         uselist=False,
     )
-
     trips: Mapped[list["Trip"]] = relationship(
         back_populates="owner",
         cascade="all, delete-orphan",
@@ -91,3 +92,37 @@ class Trip(Base):
     )
 
     owner: Mapped["User"] = relationship(back_populates="trips")
+    travel_plans: Mapped[list["TravelPlan"]] = relationship(
+        back_populates="trip",
+        cascade="all, delete-orphan",
+        order_by="TravelPlan.created_at.desc()",
+    )
+
+
+class TravelPlan(Base):
+    __tablename__ = "travel_plans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
+    request_data: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    destination_research: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    budget_analysis: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    itinerary: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    validation: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    final_plan: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    model_name: Mapped[str | None] = mapped_column(String(100))
+    error_message: Mapped[str | None] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    trip: Mapped["Trip"] = relationship(back_populates="travel_plans")

@@ -1,5 +1,6 @@
 # backend/app/schemas.py
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
@@ -84,5 +85,36 @@ class TripResponse(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TravelPlanRequest(BaseModel):
+    interests: list[str] = Field(default_factory=list, max_length=12)
+    travel_style: str | None = Field(default=None, max_length=80)
+    pace: Literal["relaxed", "moderate", "packed"] = "moderate"
+    accommodation_preference: str | None = Field(default=None, max_length=100)
+    transport_preference: str | None = Field(default=None, max_length=100)
+    dietary_requirements: list[str] = Field(default_factory=list, max_length=10)
+    accessibility_requirements: str | None = Field(default=None, max_length=500)
+    special_requests: str | None = Field(default=None, max_length=1500)
+    duration_days: int | None = Field(default=None, ge=1, le=31)
+
+
+class TravelPlanResponse(BaseModel):
+    id: int
+    trip_id: int
+    status: Literal["pending", "running", "completed", "failed"]
+    request_data: dict
+    destination_research: dict | None
+    budget_analysis: dict | None
+    itinerary: dict | None
+    validation: dict | None
+    final_plan: dict | None
+    model_name: str | None
+    error_message: str | None
+    created_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None
 
     model_config = ConfigDict(from_attributes=True)

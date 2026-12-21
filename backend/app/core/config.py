@@ -1,6 +1,7 @@
 # backend/app/core/config.py
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,7 +16,12 @@ class Settings(BaseSettings):
 
     secret_key: str = "development-only-change-this-secret"
     access_token_expire_minutes: int = 60
+
     gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash"
+    gemini_temperature: float = Field(default=0.2, ge=0.0, le=1.0)
+    gemini_timeout_seconds: int = Field(default=60, ge=10, le=300)
+    gemini_max_retries: int = Field(default=2, ge=0, le=5)
 
     model_config = SettingsConfigDict(
         env_file=".env",
