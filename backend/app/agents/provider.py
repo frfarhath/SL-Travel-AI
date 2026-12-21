@@ -13,6 +13,7 @@ from app.agents.schemas import (
     PlanReview,
 )
 from app.core.config import settings
+from app.services.intelligence import TravelIntelligenceService
 
 OutputModel = TypeVar("OutputModel", bound=BaseModel)
 
@@ -45,6 +46,7 @@ class GeminiTravelAgentProvider:
             )
 
         self.model_name = settings.gemini_model
+        self.intelligence = TravelIntelligenceService()
         self._model = ChatGoogleGenerativeAI(
             model=settings.gemini_model,
             api_key=settings.gemini_api_key,
@@ -71,11 +73,32 @@ class GeminiTravelAgentProvider:
         return schema.model_validate(result)
 
     def research_destination(self, context: dict[str, Any]) -> DestinationResearch:
+        research_context = dict(context)
+        destination = str(
+            research_context.get("destination") or research_context.get("destination_name") or ""
+        ).strip()
+
+        if destination:
+            research_context["live_destination_intelligence"] = (
+                self.intelligence.collect_destination_context(destination)
+            )
+        else:
+            research_context["live_destination_intelligence"] = {
+                "location": None,
+                "places": None,
+                "weather": None,
+                "sources": {"nominatim": "not_requested"},
+            }
+
         return self._invoke(
             DestinationResearch,
             """
             You are the Destination Research Agent for a Sri Lanka travel-planning system.
-            Research the requested destination using your general knowledge only.
+            Use live_destination_intelligence when available.
+            Clearly distinguish verified external data from general knowledge.
+            Never invent unavailable data.
+            The live context includes source availability, coordinates,
+            nearby places and forecast data.
             Do not claim to have checked live opening hours, current prices, availability,
             weather, road conditions, or real-time safety alerts. Do not invent citations,
             URLs, coordinates, or source checks. Recommend plausible areas and attractions,

@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: int = Field(default=60, ge=10, le=300)
     gemini_max_retries: int = Field(default=2, ge=0, le=5)
 
+    intelligence_timeout_seconds: int = Field(default=15, ge=3, le=60)
+    intelligence_user_agent: str = "SriLankaTravelAI/0.1 (travel planning application)"
+    nominatim_url: str = "https://nominatim.openstreetmap.org/search"
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    open_meteo_url: str = "https://api.open-meteo.com/v1/forecast"
+    osrm_url: str = "https://router.project-osrm.org"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
