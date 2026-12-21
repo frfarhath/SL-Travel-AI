@@ -1,0 +1,195 @@
+[
+  {
+    "case_id": "kandy-two-day-balanced",
+    "request": {
+      "destination": "Kandy",
+      "duration_days": 2,
+      "travelers": 2,
+      "budget_usd": 500
+    },
+    "plan": {
+      "destination_research": {
+        "destination": "Kandy",
+        "overview": "Kandy offers cultural attractions, scenic surroundings and a range of local experiences for visitors.",
+        "recommended_areas": ["Kandy city centre"],
+        "highlights": [
+          {
+            "name": "Temple visit",
+            "category": "culture",
+            "reason_to_visit": "Explore an important cultural attraction in the city.",
+            "suggested_duration_hours": 2
+          }
+        ],
+        "best_for": ["Culture", "Photography"],
+        "planning_notes": [],
+        "limitations": ["Opening hours should be checked before visiting."],
+        "confidence": "medium"
+      },
+      "budget_analysis": {
+        "currency": "USD",
+        "items": [
+          {
+            "category": "Accommodation",
+            "description": "Two-night accommodation estimate",
+            "estimated_cost_usd": 120,
+            "cost_basis": "Total for both travellers"
+          },
+          {
+            "category": "Food",
+            "description": "Meals during the trip",
+            "estimated_cost_usd": 80,
+            "cost_basis": "Total for both travellers"
+          }
+        ],
+        "estimated_total_usd": 200,
+        "budget_usd": 500,
+        "remaining_budget_usd": 300,
+        "within_budget": true,
+        "estimated_cost_per_traveller_usd": 100,
+        "assumptions": ["Indicative estimates only."],
+        "savings_tips": []
+      },
+      "itinerary": {
+        "title": "Kandy cultural escape",
+        "summary": "A balanced two-day cultural and scenic visit to Kandy.",
+        "days": [
+          {
+            "day_number": 1,
+            "title": "Explore the city",
+            "theme": "Culture",
+            "activities": [
+              {
+                "time_of_day": "Morning",
+                "title": "Visit a cultural attraction",
+                "location": "Kandy",
+                "description": "Explore the city's cultural heritage at a relaxed pace.",
+                "estimated_cost_usd": 10,
+                "duration_hours": 2
+              },
+              {
+                "time_of_day": "Afternoon",
+                "title": "Walk around the lake",
+                "location": "Kandy Lake",
+                "description": "Enjoy a scenic walk and photography opportunities.",
+                "estimated_cost_usd": 5,
+                "duration_hours": 1
+              }
+            ],
+            "daily_estimated_cost_usd": 15,
+            "notes": []
+          },
+          {
+            "day_number": 2,
+            "title": "Scenic surroundings",
+            "theme": "Nature",
+            "activities": [
+              {
+                "time_of_day": "Morning",
+                "title": "Explore a viewpoint",
+                "location": "Kandy surroundings",
+                "description": "Enjoy the scenery and take photographs.",
+                "estimated_cost_usd": 20,
+                "duration_hours": 2
+              }
+            ],
+            "daily_estimated_cost_usd": 20,
+            "notes": []
+          }
+        ],
+        "practical_tips": [],
+        "assumptions": []
+      },
+      "validation": {
+        "is_valid": true,
+        "needs_refinement": false,
+        "issues": [],
+        "recommendations": [],
+        "review_summary": "The sample itinerary satisfies the supplied structural constraints."
+      }
+    }
+  },
+  {
+    "case_id": "ella-one-day-budget",
+    "request": {
+      "destination": "Ella",
+      "duration_days": 1,
+      "travelers": 1,
+      "budget_usd": 100
+    },
+    "plan": {
+      "destination_research": {
+        "destination": "Ella",
+        "overview": "Ella is known for its hill-country scenery, outdoor experiences and relaxed atmosphere.",
+        "recommended_areas": ["Ella town"],
+        "highlights": [
+          {
+            "name": "Scenic viewpoint",
+            "category": "nature",
+            "reason_to_visit": "Enjoy the surrounding hill-country scenery.",
+            "suggested_duration_hours": 2
+          }
+        ],
+        "best_for": ["Nature", "Hiking"],
+        "planning_notes": [],
+        "limitations": ["Check local conditions before outdoor activities."],
+        "confidence": "medium"
+      },
+      "budget_analysis": {
+        "currency": "USD",
+        "items": [
+          {
+            "category": "Food",
+            "description": "Meals for the day",
+            "estimated_cost_usd": 25,
+            "cost_basis": "Total for one traveller"
+          },
+          {
+            "category": "Transport",
+            "description": "Local transport estimate",
+            "estimated_cost_usd": 15,
+            "cost_basis": "Total for one traveller"
+          }
+        ],
+        "estimated_total_usd": 40,
+        "budget_usd": 100,
+        "remaining_budget_usd": 60,
+        "within_budget": true,
+        "estimated_cost_per_traveller_usd": 40,
+        "assumptions": ["Indicative estimates only."],
+        "savings_tips": []
+      },
+      "itinerary": {
+        "title": "Ella nature day",
+        "summary": "A relaxed day focused on nature and scenic viewpoints.",
+        "days": [
+          {
+            "day_number": 1,
+            "title": "Nature and scenery",
+            "theme": "Outdoor exploration",
+            "activities": [
+              {
+                "time_of_day": "Morning",
+                "title": "Visit a viewpoint",
+                "location": "Ella",
+                "description": "Enjoy the landscape and photography opportunities.",
+                "estimated_cost_usd": 15,
+                "duration_hours": 2
+              }
+            ],
+            "daily_estimated_cost_usd": 15,
+            "notes": []
+          }
+        ],
+        "practical_tips": [],
+        "assumptions": []
+      },
+      "validation": {
+        "is_valid": true,
+        "needs_refinement": false,
+        "issues": [],
+        "recommendations": [],
+        "review_summary": "The sample itinerary satisfies the supplied structural constraints."
+      }
+    }
+  }
+]
