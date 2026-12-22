@@ -150,12 +150,142 @@ def generate_travel_plan(
     try:
         provider = get_travel_agent_provider()
         graph = build_travel_graph(provider)
-        state = graph.invoke(
-            {
-                "context": context,
-                "refinement_count": 0,
+        initial_state = {
+            "context": context,
+            "refinement_count": 0,
+        }
+        state = dict(initial_state)
+
+        progress_labels = {
+            "destination_research": "Destination research",
+            "budget_analysis": "Budget analysis",
+            "itinerary": "Itinerary generation",
+            "validation": "Plan validation",
+        }
+        completed_nodes: set[str] = set()
+
+        def persist_progress(
+            percent: int,
+            stage: str,
+            message: str,
+            completed_stages: list[str],
+        ) -> None:
+            request_data = dict(plan.request_data or {})
+            previous = request_data.get("progress")
+            previous_percent = (
+                int(previous.get("percent", 0))
+                if isinstance(previous, dict)
+                else 0
+            )
+
+            request_data["progress"] = {
+                "percent": max(previous_percent, percent),
+                "stage": stage,
+                "message": message,
+                "completed_stages": completed_stages,
+                "updated_at": utc_now().isoformat(),
             }
-        )
+            plan.request_data = request_data
+            db.commit()
+
+        stream_method = getattr(graph, "stream", None)
+
+        if callable(stream_method):
+            for event in stream_method(initial_state, stream_mode="updates"):
+                if not isinstance(event, dict):
+                    continue
+
+                for node_name, node_update in event.items():
+                    if node_name not in progress_labels:
+                        continue
+                    if not isinstance(node_update, dict):
+                        continue
+
+                    state.update(node_update)
+                    completed_nodes.add(node_name)
+
+                    validation_result = state.get("validation")
+                    needs_refinement = (
+                        getattr(validation_result, "needs_refinement", False)
+                        if validation_result is not None
+                        else False
+                    )
+
+                    completed_stages = [
+                        progress_labels[name]
+                        for name in (
+                            "destination_research",
+                            "budget_analysis",
+                            "itinerary",
+                        )
+                        if name in completed_nodes
+                    ]
+
+                    if (
+                        validation_result is not None
+                        and not needs_refinement
+                    ):
+                        completed_stages.append("Plan validation")
+
+                    percent = (
+                        (20 if "destination_research" in completed_nodes else 0)
+                        + (20 if "budget_analysis" in completed_nodes else 0)
+                        + (30 if "itinerary" in completed_nodes else 0)
+                        + (
+                            30
+                            if validation_result is not None and not needs_refinement
+                            else 0
+                        )
+                    )
+
+                    if needs_refinement:
+                        stage = "refining"
+                        message = (
+                            "The validation agent requested an itinerary refinement."
+                        )
+                        percent = max(percent, 80)
+                    elif node_name == "destination_research":
+                        stage = "research"
+                        message = "Destination research completed."
+                    elif node_name == "budget_analysis":
+                        stage = "budget"
+                        message = "Budget analysis completed."
+                    elif node_name == "itinerary":
+                        stage = "itinerary"
+                        message = "The itinerary has been generated."
+                    else:
+                        stage = "validation"
+                        message = "The itinerary passed validation."
+
+                    if (
+                        validation_result is not None
+                        and not needs_refinement
+                        and len(completed_nodes) >= 4
+                    ):
+                        percent = 100
+                        stage = "completed"
+                        message = "Travel plan validation completed."
+
+                    persist_progress(
+                        percent,
+                        stage,
+                        message,
+                        completed_stages,
+                    )
+        else:
+            # Compatibility with existing graph test doubles.
+            state = graph.invoke(initial_state)
+            persist_progress(
+                100,
+                "completed",
+                "Travel plan generation completed.",
+                [
+                    "Destination research",
+                    "Budget analysis",
+                    "Itinerary generation",
+                    "Plan validation",
+                ],
+            )
 
         plan.destination_research = state["destination_research"].model_dump(mode="json")
         plan.budget_analysis = state["budget_analysis"].model_dump(mode="json")

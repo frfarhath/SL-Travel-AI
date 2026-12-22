@@ -1,0 +1,20 @@
+﻿{
+  "version": 1,
+  "description": "Deterministic evaluation criteria for Sri Lanka Travel AI plans.",
+  "checks": [
+    "itinerary_exists",
+    "day_structure_valid",
+    "requested_duration_matches",
+    "activities_present",
+    "budget_total_present",
+    "budget_items_reconcile",
+    "within_requested_budget",
+    "coordinates_valid",
+    "validation_section_present"
+  ],
+  "notes": [
+    "Budget-limit checks are applied only when a budget limit is supplied.",
+    "Coordinates are checked when present; missing coordinates are not treated as invalid.",
+    "This evaluation does not claim to verify live opening hours, prices, weather, or availability."
+  ]
+}

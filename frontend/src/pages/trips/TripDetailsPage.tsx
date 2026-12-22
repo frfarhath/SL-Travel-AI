@@ -90,6 +90,45 @@ export default function TripDetailsPage() {
     void loadData();
   }, [loadData]);
 
+  // Poll persisted backend workflow progress while the POST request is running.
+  useEffect(() => {
+    if (!generating || !tripId) {
+      return;
+    }
+
+    let active = true;
+
+    const refreshProgress = async () => {
+      try {
+        const planData = await getTravelPlans(tripId);
+
+        if (!active) {
+          return;
+        }
+
+        setPlans(planData);
+
+        const latestPlan = planData[0] ?? null;
+        if (latestPlan) {
+          setSelectedPlan(latestPlan);
+        }
+      } catch {
+        // A temporary polling failure must not interrupt plan generation.
+      }
+    };
+
+    void refreshProgress();
+
+    const intervalId = window.setInterval(() => {
+      void refreshProgress();
+    }, 1500);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [generating, tripId]);
+
   const activities = useMemo(() => extractActivities(selectedPlan), [selectedPlan]);
   const mapPlaces = useMemo(() => extractMapPlaces(selectedPlan), [selectedPlan]);
 
@@ -156,6 +195,31 @@ export default function TripDetailsPage() {
   const budget = selectedPlan?.budget_analysis;
   const itinerary = selectedPlan?.itinerary ?? selectedPlan?.final_plan?.itinerary;
   const validation = selectedPlan?.validation;
+
+  const progress = selectedPlan?.request_data?.progress as
+    | {
+        percent?: number;
+        stage?: string;
+        message?: string;
+        completed_stages?: string[];
+      }
+    | undefined;
+
+  const progressPercent = Math.max(
+    0,
+    Math.min(100, Number(progress?.percent ?? 0)),
+  );
+
+  const completedStages = Array.isArray(progress?.completed_stages)
+    ? progress.completed_stages
+    : [];
+
+  const progressStages = [
+    "Destination research",
+    "Budget analysis",
+    "Itinerary generation",
+    "Plan validation",
+  ];
 
   return (
     <div className="page-stack">
@@ -294,8 +358,88 @@ export default function TripDetailsPage() {
         <ErrorState message={selectedPlan.error_message || "This travel plan could not be completed."} />
       )}
 
-      {selectedPlan?.status === "running" && (
-        <LoadingState message="Your travel team is working on your itinerary..." />
+      {(generating || selectedPlan?.status === "running") && (
+        <section
+          className="planner-progress"
+          aria-live="polite"
+          style={{
+            padding: "20px",
+            border: "1px solid var(--border-color, #e5e7eb)",
+            borderRadius: "12px",
+            marginBottom: "20px",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "12px",
+              marginBottom: "12px",
+            }}
+          >
+            <strong>Building your travel itinerary</strong>
+            <strong>{progressPercent}%</strong>
+          </div>
+
+          <div
+            role="progressbar"
+            aria-label="Travel planning progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressPercent}
+            aria-valuetext={`${progressPercent}% complete`}
+            style={{
+              height: "10px",
+              width: "100%",
+              background: "var(--border-color, #e5e7eb)",
+              borderRadius: "999px",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                height: "100%",
+                width: `${progressPercent}%`,
+                background: "var(--primary-color, #2563eb)",
+                borderRadius: "999px",
+                transition: "width 300ms ease",
+              }}
+            />
+          </div>
+
+          <p style={{ margin: "12px 0" }}>
+            {progress?.message || "Waiting for the planning workflow to start..."}
+          </p>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "8px",
+            }}
+          >
+            {progressStages.map((stage) => {
+              const complete = completedStages.includes(stage);
+
+              return (
+                <span
+                  key={stage}
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: "999px",
+                    fontSize: "0.85rem",
+                    border: "1px solid var(--border-color, #e5e7eb)",
+                    opacity: complete ? 1 : 0.65,
+                  }}
+                >
+                  {complete ? "✓ " : "○ "}
+                  {stage}
+                </span>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {selectedPlan?.status === "completed" && (
