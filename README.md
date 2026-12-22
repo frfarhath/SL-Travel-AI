@@ -1,24 +1,25 @@
 # Sri Lanka Travel AI 🇱🇰
 ### Multi-Agent AI Travel Planning System
 
-An intelligent, multi-agent travel planning application that helps users explore Sri Lanka and generate personalized travel itineraries using coordinated AI agents, real-world geographical data, weather information and budget analysis.
+An intelligent, multi-agent travel planning application that helps users explore Sri Lanka and generate personalized travel itineraries using coordinated AI agents, geographical data, weather information, and budget analysis.
 
-Built with **LangGraph, LangChain, Google Gemini, FastAPI, React and PostgreSQL**, the system demonstrates agent orchestration, parallel workflow execution, conditional routing, iterative refinement and automated AI output evaluation.
+Built with **LangGraph, LangChain, Google Gemini, LangSmith, FastAPI, React, and PostgreSQL**, the system demonstrates multi-agent orchestration, parallel workflow execution, conditional routing, iterative refinement, workflow observability, and automated AI output evaluation.
 
 ---
 
 ## ✨ Key Features
 
-- **Multi-Agent Architecture:** Specialized AI agents collaborate to research destinations, analyze budgets, generate itineraries and validate travel plans.
-- **Intelligent Workflow Orchestration:** LangGraph coordinates agent execution, parallel processing, conditional transitions and itinerary refinement.
+- **Multi-Agent Architecture:** Specialized AI agents collaborate to research destinations, analyze budgets, generate itineraries, and validate travel plans.
+- **Intelligent Workflow Orchestration:** LangGraph coordinates agent execution, parallel processing, conditional transitions, and itinerary refinement.
 - **Destination Intelligence:** Retrieves geographical and destination information using OpenStreetMap integrations.
 - **Weather Intelligence:** Incorporates weather information through Open-Meteo integrations.
-- **Personalized Travel Planning:** Generates itineraries based on travel preferences, interests, duration, budget and other requirements.
+- **Personalized Travel Planning:** Generates itineraries based on travel preferences, interests, duration, budget, and other requirements.
 - **Budget Analysis:** Analyzes estimated travel expenses and provides structured budget information.
 - **Itinerary Validation:** Reviews generated plans and supports iterative refinement when validation identifies issues.
 - **Live Workflow Progress:** Displays backend-driven planning progress based on actual workflow execution events.
-- **Travel Planning History:** Persists generated plans and their associated information in PostgreSQL.
-- **AI Evaluation Framework:** Evaluates generated travel plans against structural, budget, duration and geographical consistency checks.
+- **Travel Planning History:** Persists generated plans and associated information in PostgreSQL.
+- **LangSmith Observability:** Provides optional metadata-only tracing of the travel-planning workflow.
+- **AI Evaluation Framework:** Evaluates generated travel plans against structural, budget, duration, and geographical consistency checks.
 - **Interactive Frontend:** Provides a React-based interface for managing trips and exploring generated travel plans.
 
 ---
@@ -52,6 +53,9 @@ flowchart TD
 
     K --> N[PostgreSQL]
     N --> B
+
+    D -.-> O[LangSmith]
+    O -.-> P[Workflow Metadata and Observability]
 ```
 
 ### Agent Responsibilities
@@ -72,17 +76,19 @@ flowchart TD
 5. The validation agent evaluates the generated itinerary.
 6. If refinement is required, the workflow conditionally returns to itinerary generation.
 7. The completed plan is persisted and returned to the frontend.
+8. When enabled, metadata-only workflow information is sent to LangSmith for observability.
 
 ---
 
 ## 🛠️ Technology Stack
 
 ### Backend and AI
-- Python
+- Python 3.12
 - FastAPI
 - LangChain
 - LangGraph
 - Google Gemini
+- LangSmith
 - Pydantic
 - SQLAlchemy
 
@@ -98,11 +104,13 @@ flowchart TD
 - OpenStreetMap
 - Open-Meteo
 
-### Testing and Evaluation
+### Testing, Evaluation, and Observability
 - Pytest
+- Ruff
 - Automated backend regression tests
 - Custom AI evaluation framework
 - Structured evaluation reports
+- LangSmith metadata-only workflow tracing
 
 ---
 
@@ -117,6 +125,8 @@ SL-Travel_AI/
 │   │   ├── api/
 │   │   ├── core/
 │   │   ├── models/
+│   │   ├── observability/
+│   │   │   └── langsmith.py
 │   │   ├── schemas/
 │   │   └── services/
 │   │
@@ -126,6 +136,9 @@ SL-Travel_AI/
 │   │   └── scenarios.json
 │   │
 │   ├── tests/
+│   │   └── test_langsmith_observability.py
+│   │
+│   ├── .env.example
 │   └── pyproject.toml
 │
 ├── frontend/
@@ -171,7 +184,7 @@ Create your environment file using the provided example:
 cp .env.example .env
 ```
 
-Configure the required database connection, Google Gemini API credentials and other environment variables according to `.env.example`.
+Configure the required database connection, Google Gemini API credentials, and other environment variables according to `.env.example`.
 
 Install backend dependencies:
 
@@ -209,7 +222,7 @@ npm run dev
 
 Open the local URL displayed by Vite.
 
-> Ensure the frontend API configuration points to the backend running on port 8002.
+Ensure the frontend API configuration points to the backend running on port 8002.
 
 ---
 
@@ -219,6 +232,12 @@ Run the backend test suite from the repository root:
 
 ```bash
 uv run --project backend pytest backend/tests -q
+```
+
+Run Ruff:
+
+```bash
+uv run --project backend ruff check backend
 ```
 
 Run a backend syntax check:
@@ -278,9 +297,71 @@ This provides visibility into:
 
 ---
 
+## 📊 LangSmith Observability
+
+IslandPath supports optional LangSmith integration for observing the travel-planning workflow.
+
+The implementation uses explicit workflow-level tracing rather than automatically capturing all LangChain inputs and outputs.
+
+### What is traced?
+
+The metadata-only trace records operational information such as:
+
+- Workflow type.
+- Whether a destination was provided (boolean only).
+- Trip duration.
+- Traveller count.
+- Agent count.
+- Workflow completion status.
+- Completed-agent count.
+- Refinement passes.
+- Optional model name and error type.
+
+### Privacy-conscious design
+
+The tracing integration is designed to avoid sending sensitive travel-planning information to LangSmith.
+
+It does not intentionally include:
+
+- Destination names.
+- User identity or account information.
+- Trip or database identifiers.
+- Travel notes and personal preferences.
+- Generated itinerary content.
+- Raw prompts or model responses.
+
+Errors are represented by exception type names rather than raw exception messages.
+
+Automatic LangChain tracing is disabled using:
+
+`LANGSMITH_TRACING=false`
+
+### Configuration
+
+LangSmith tracing is optional and controlled through backend environment variables.
+
+Add the following configuration to `backend/.env`:
+
+```env
+LANGSMITH_TRACING=false
+LANGSMITH_API_KEY=your_langsmith_api_key
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com
+LANGSMITH_PROJECT=islandpath-travel-ai
+
+ISLANDPATH_LANGSMITH_ENABLED=true
+```
+
+Replace the API key placeholder with your own LangSmith API key.
+
+The integration is best-effort: tracing failures should not interrupt travel-plan generation.
+
+Keep API keys and environment files private. Never commit `.env` or expose API credentials in source code.
+
+---
+
 ## 🔐 Security Considerations
 
-The application uses authenticated API access, request validation and database-backed persistence.
+The application uses authenticated API access, request validation, and database-backed persistence.
 
 Before production deployment, additional security verification should cover:
 
@@ -303,7 +384,7 @@ This project demonstrates practical implementation of:
 - Parallel Agent Execution.
 - Conditional Workflow Routing.
 - Tool-Augmented AI Systems.
-- Human-Centered AI Applications.
+- Workflow Observability and Tracing.
 - AI Output Evaluation.
 - Backend and Frontend Integration.
 - Persistent Workflow State Management.
@@ -312,34 +393,12 @@ This project demonstrates practical implementation of:
 
 ## 👨‍💻 Project Status
 
-The application has passed backend automated regression tests, frontend production build validation and an end-to-end itinerary generation test in the development environment.
+The application has passed backend automated regression tests, frontend production build validation, and an end-to-end itinerary generation test in the development environment.
+
+The LangSmith integration includes automated tests for metadata privacy, configuration, and failure handling. Live trace ingestion should be independently verified in the configured LangSmith project.
 
 Further production security hardening and broader real-world AI quality benchmarking remain areas for improvement.
 
 ---
 
 **Sri Lanka Travel AI — Intelligent Travel Planning Through Multi-Agent AI.**
-
-## LangSmith observability
-
-IslandPath supports optional, metadata-only LangSmith tracing for the travel-planning workflow.
-
-### Configuration
-
-Configure these variables in `backend/.env` using `backend/.env.example` as a reference:
-
-- `ISLANDPATH_LANGSMITH_ENABLED=true`
-- `LANGSMITH_API_KEY` — your LangSmith API key
-- `LANGSMITH_ENDPOINT=https://api.smith.langchain.com`
-- `LANGSMITH_PROJECT=islandpath-travel-ai`
-- `LANGSMITH_TRACING=false` — keeps automatic LangChain tracing disabled.
-
-Tracing is best-effort: a LangSmith connectivity or ingestion failure must not interrupt trip planning.
-
-### Privacy
-
-The explicit workflow trace records limited operational metadata, including workflow type, whether a destination is present, trip duration, traveller count, agent count, completion status, completed-agent count, refinement passes, and optional model/error-type metadata.
-
-It does not intentionally send destination names, user identity, trip/database IDs, travel notes, personal preferences, or generated itinerary content. Error details are restricted to exception type names.
-
-The tracing integration is opt-in and does not enable automatic LangChain prompt, input, or output capture.
