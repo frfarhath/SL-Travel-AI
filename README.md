@@ -1,4 +1,4 @@
-﻿# Sri Lanka Travel AI 🇱🇰
+# Sri Lanka Travel AI 🇱🇰
 ### Multi-Agent AI Travel Planning System
 
 An intelligent, multi-agent travel planning application that helps users explore Sri Lanka and generate personalized travel itineraries using coordinated AI agents, real-world geographical data, weather information and budget analysis.
