@@ -19,6 +19,10 @@ from app.agents.schemas import (
 )
 from app.core.dependencies import CurrentUser, DatabaseSession
 from app.models import TravelPlan, Trip, UserProfile, utc_now
+from app.observability.langsmith import (
+    finish_travel_trace,
+    start_travel_trace,
+)
 from app.schemas import TravelPlanRequest, TravelPlanResponse
 
 logger = logging.getLogger(__name__)
@@ -146,6 +150,8 @@ def generate_travel_plan(
     db.add(plan)
     db.commit()
     db.refresh(plan)
+
+    trace = start_travel_trace(context)
 
     try:
         provider = get_travel_agent_provider()
@@ -298,9 +304,27 @@ def generate_travel_plan(
         plan.error_message = None
         db.commit()
         db.refresh(plan)
+        finish_travel_trace(
+            trace,
+            status="completed",
+            completed_agent_count=sum(
+                key in state
+                for key in (
+                    "destination_research",
+                    "budget_analysis",
+                    "itinerary",
+                    "validation",
+                )
+            ),
+            refinement_passes=state.get("refinement_count", 0),
+            model_name=provider.model_name,
+        )
         return plan
 
     except ProviderNotConfiguredError:
+        finish_travel_trace(
+            trace, status="failed", error_type="ProviderNotConfiguredError"
+        )
         db.rollback()
         failed_plan = db.get(TravelPlan, plan.id)
         if failed_plan is not None:
@@ -313,6 +337,9 @@ def generate_travel_plan(
         ) from None
 
     except GooglePermissionDeniedError:
+        finish_travel_trace(
+            trace, status="failed", error_type="GooglePermissionDeniedError"
+        )
         logger.exception("Gemini API access denied for plan_id=%s", plan.id)
         db.rollback()
         failed_plan = db.get(TravelPlan, plan.id)
@@ -332,6 +359,9 @@ def generate_travel_plan(
         ) from None
 
     except GoogleAPIError as exc:
+        finish_travel_trace(
+            trace, status="failed", error_type=type(exc).__name__
+        )
         error_code = getattr(exc, "code", None)
         temporary_codes = {429, 500, 502, 503, 504}
         is_temporary = error_code in temporary_codes
@@ -373,7 +403,10 @@ def generate_travel_plan(
             detail=user_message,
         ) from None
 
-    except Exception:
+    except Exception as exc:
+        finish_travel_trace(
+            trace, status="failed", error_type=type(exc).__name__
+        )
         logger.exception("Travel planning workflow failed for plan_id=%s", plan.id)
         db.rollback()
         failed_plan = db.get(TravelPlan, plan.id)

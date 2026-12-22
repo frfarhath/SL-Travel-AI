@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from typing import Any
 
@@ -53,7 +53,11 @@ def evaluate_plan(
     if not activities:
         issues.append("The itinerary contains no activities.")
 
-    budget = plan.get("budget_analysis") or (plan.get("final_plan") or {}).get("budget_analysis") or {}
+    budget = (
+        plan.get("budget_analysis")
+        or (plan.get("final_plan") or {}).get("budget_analysis")
+        or {}
+    )
     total = _number(budget.get("estimated_total_usd")) if isinstance(budget, dict) else None
     items = budget.get("items", []) if isinstance(budget, dict) else []
     item_total = sum(

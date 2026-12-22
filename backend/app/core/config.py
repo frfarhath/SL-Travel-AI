@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: int = Field(default=60, ge=10, le=300)
     gemini_max_retries: int = Field(default=2, ge=0, le=5)
 
+    # Explicit metadata-only LangSmith workflow tracing.
+    islandpath_langsmith_enabled: bool = False
+    langsmith_api_key: str = ""
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
+    langsmith_project: str = "islandpath-travel-ai"
+
     intelligence_timeout_seconds: int = Field(default=15, ge=3, le=60)
     intelligence_user_agent: str = "SriLankaTravelAI/0.1 (travel planning application)"
     nominatim_url: str = "https://nominatim.openstreetmap.org/search"

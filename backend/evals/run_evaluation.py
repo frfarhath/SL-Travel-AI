@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from evals.evaluator import evaluate_plan
@@ -28,7 +28,7 @@ def main() -> int:
 
     result = evaluate_plan(plan, args.expected_days, args.budget_limit)
     report = {
-        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+        "evaluated_at": datetime.now(UTC).isoformat(),
         "source": str(source),
         "result": result,
     }

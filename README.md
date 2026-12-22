@@ -319,3 +319,27 @@ Further production security hardening and broader real-world AI quality benchmar
 ---
 
 **Sri Lanka Travel AI — Intelligent Travel Planning Through Multi-Agent AI.**
+
+## LangSmith observability
+
+IslandPath supports optional, metadata-only LangSmith tracing for the travel-planning workflow.
+
+### Configuration
+
+Configure these variables in `backend/.env` using `backend/.env.example` as a reference:
+
+- `ISLANDPATH_LANGSMITH_ENABLED=true`
+- `LANGSMITH_API_KEY` — your LangSmith API key
+- `LANGSMITH_ENDPOINT=https://api.smith.langchain.com`
+- `LANGSMITH_PROJECT=islandpath-travel-ai`
+- `LANGSMITH_TRACING=false` — keeps automatic LangChain tracing disabled.
+
+Tracing is best-effort: a LangSmith connectivity or ingestion failure must not interrupt trip planning.
+
+### Privacy
+
+The explicit workflow trace records limited operational metadata, including workflow type, whether a destination is present, trip duration, traveller count, agent count, completion status, completed-agent count, refinement passes, and optional model/error-type metadata.
+
+It does not intentionally send destination names, user identity, trip/database IDs, travel notes, personal preferences, or generated itinerary content. Error details are restricted to exception type names.
+
+The tracing integration is opt-in and does not enable automatic LangChain prompt, input, or output capture.
